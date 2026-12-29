@@ -125,7 +125,7 @@ function card(t) {
           if (e.target.textContent !== 'Tap again to delete') { e.target.textContent = 'Tap again to delete'; return; }
           change(t.id, { del: true }); render();
         } }, 'Delete'),
-        t.src && link(t.src))));
+        t.src && el('span', { class: 'srcs' }, [t.src].flat().map(link)))));
   }
   return box;
 }
@@ -181,7 +181,7 @@ function board() {
     el('div', {},
       el('div', { class: 'head' },
         el('div', {}, el('h2', {}, job ? job.name : 'All jobs'),
-          el('p', {}, job ? job.goal + ' ' : first.length ? `${first.length} left to do first, very roughly ${money(sum(0))} to ${money(sum(1))} in all.` : 'Do first is done.', job && el('a', { href: '#guide-' + job.id }, 'Read the guide'))),
+          el('p', {}, job ? job.goal + ' ' : first.length ? `${first.length} left to do first, very roughly ${money(sum(0))} to ${money(sum(1))} in supplies.` : 'Do first is done.', job && el('a', { href: '#guide-' + job.id }, 'Read the guide'))),
         el('button', { class: 'btn', 'data-k': 'add', onclick: openAdd }, 'Add task')),
       el('div', { class: 'seg', role: 'group', 'aria-label': 'Column' }, COLS.map(([s, n]) =>
         el('button', { 'data-k': 'seg-' + s, 'aria-pressed': String(ui.col === s), onclick: () => { ui.col = s; render(); } }, `${n} ${count(s)}`))),

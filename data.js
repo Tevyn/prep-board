@@ -84,7 +84,7 @@ const JOBS = [
     gear: [['Water cans', 'Reliance Rhino, 5.5 gal', 2025, 'water'], ['Portable filter', 'HydroBlu Versa', 2025, 'wfilter'], ['Tablets', 'Katadyn Micropur MP1', 2020, 'tabs']] },
   { id: 'power', name: 'Power & heat', goal: 'Ride out a long winter outage safely.',
     know: ['Plan to heat one room, not the house. Close doors and block drafts.',
-      'Blankets, sleeping bags and warm clothes carry no risk. Fuel heat does: it needs an indoor-rated heater, fresh air and a battery CO alarm.',
+      'Use an indoor-rated propane heater with a window cracked and a battery CO alarm in the room. Blankets and sleeping bags cover the hours it is off.',
       'Generators, grills and camp stoves stay outside.',
       'Solar panels do little in a Seattle winter. Buy a bigger panel than you think, and skip power banks with one built in.',
       'How long? Most storms are hours to days. For a Cascadia quake, Oregon planners expect 1 to 3 months without power inland. Treat that as a rough guide for Seattle.',
@@ -130,8 +130,9 @@ const JOBS = [
       'A get-home bag is a lighter go-bag built around walking home.'],
     skip: 'Counting on driving out. The city describes West Seattle as practically an island already, and a quake could close its bridges.', src: ['basics', 'winter', 'kuow'] },
   { id: 'plan', name: 'Plan & papers', goal: 'Decisions and documents sorted before you need them.',
-    know: ['Money and health come before gear. You already have the savings part.',
-      'Losing income is far likelier than collapse. Aim for three months of expenses, then six.',
+    know: ['Money and health come before gear.',
+      'Losing income is far likelier than collapse. Save one month of expenses, then three, then six.',
+      'Some of that should be cash at home. If you carry high-interest debt, keep that cash to about two weeks of expenses.',
       'Texts get through when calls do not.',
       'Keep some cash at home, mostly $20s and up. Cards need power.',
       'Keep copies of key documents on paper and on a USB drive.'],
@@ -156,6 +157,8 @@ const EPICS = {
 const TASKS = [
   // Do first, in order
   { id: 'alerts', job: 'plan', p: 1, k: 'quick', m: '2 min', $: [0, 0], t: 'Sign up for AlertSeattle', d: 'Text SEATTLE to 67283. Do it on both phones.', src: 'alert' },
+  { id: 'savings', job: 'plan', p: 1, k: 'project', m: 'Ongoing', t: 'Build your emergency savings', d: 'Months are months of normal expenses. Keep it in a savings account you can reach quickly, separate from retirement. Expensive debt comes before the bigger targets. Cash at home is its own task.', src: ['finance', 'cash'],
+    c: ['1 month saved', 'High-interest debt paid down', '3 months saved', '6 months saved'] },
   { id: 'water', job: 'supplies', p: 1, k: 'buy', m: '1 hr', $: [120, 210], t: 'Store 30 gallons of water', d: 'Six 5-gallon cans is 30 gallons. Fill from the tap, date them, and keep them low, cool and dark.', src: 'water',
     c: ['Buy containers', 'Fill and date them', 'Store low, off bare concrete'] },
   { id: 'lights', job: 'power', p: 1, k: 'buy', m: '15 min', $: [70, 180], t: 'Put a headlamp beside each side of the bed', d: 'Add a lantern for the main room and one box for spare batteries.', src: 'basics',
@@ -167,8 +170,8 @@ const TASKS = [
   { id: 'food', job: 'supplies', p: 1, k: 'buy', m: '2 hr', $: [100, 250], t: 'Build two weeks of food', d: '46,000 calories for two. Ready to eat, or needs only boiling water.', src: 'food',
     c: ['Count what you already have', 'Fill the gap with food you like', 'Manual can opener'] },
   { id: 'meds', job: 'medical', p: 1, k: 'quick', m: '15 min', $: [0, 50], t: 'Get two weeks ahead on prescriptions', d: 'Ask your doctor or pharmacist about an early or longer refill. Include glasses or contacts.', src: 'winter' },
-  { id: 'heat', job: 'power', p: 1, k: 'project', m: '1 hr', $: [0, 150], t: 'Decide how you will stay warm', d: 'Start with one closed room and enough bedding for a cold night. That alone gets many homes through a storm. A propane heater is a separate choice, on the board under After that.', src: 'winter',
-    c: ['Pick the room, small and easy to close off', 'Sleeping bags or heavy blankets for two', 'Warm layers, hats and socks together', 'Bedding for the animals', 'Decide on propane: yes or no'] },
+  { id: 'heat', job: 'power', p: 1, k: 'buy', m: '1 hr', $: [150, 400], t: 'Set up safe heat for one room', d: 'An indoor-rated propane heater, with a window cracked whenever it runs. Keep 3 feet clear, watch the animals around it, turn it off before you sleep, and do not light it after a quake until gas leaks are ruled out.', src: ['winter', 'heater', 'manual'],
+    c: ['Pick a small room you can close off', 'Indoor-rated heater, manual read', '1 lb canisters: for 4 hours a night over two weeks, about 10 on low, 25 on medium, 40 on high', 'Battery CO alarm in that room', 'Sleeping bags or heavy blankets, animals too', 'Test run with the window cracked'] },
   { id: 'petfood', job: 'pets', p: 1, k: 'buy', m: '1 hr', $: [60, 200], t: 'Stock two weeks of pet supplies', d: 'Measure what all four eat and drink in a day, then multiply by 14.', src: 'pets',
     c: ['Dog food', 'Cat food', 'Water beyond your own 30 gallons', 'Medications', 'Litter and bags'] },
   { id: 'contact', job: 'plan', p: 1, k: 'quick', m: '30 min', $: [0, 0], t: 'Fill in and print your emergency card', d: 'If you are apart and calls fail, you both text the same out-of-town person. The Card tab has a form that prints on one page.', src: 'hubs',
@@ -181,7 +184,7 @@ const TASKS = [
 
   // Next ten: n marks them. An epic counts as one.
   { id: 'shoes', job: 'bags', p: 2, n: true, k: 'quick', t: 'Put shoes and a basic bag by the exit', d: 'Any backpack with water, snacks, a light, a charger and a jacket is a fine start.', src: 'quake' },
-  { id: 'cash', job: 'plan', p: 2, n: true, k: 'quick', t: 'Move some savings into cash at home', d: 'Start with enough for two weeks of food, and build toward a month of expenses. Mostly $20s, sealed and well hidden.', src: 'cash' },
+  { id: 'cash', job: 'plan', p: 2, n: true, k: 'quick', t: 'Move some savings into cash at home', d: 'Start with enough for two weeks of food, and build toward a month of expenses. If you carry high-interest debt, stop at two weeks. Mostly $20s, sealed and well hidden.', src: 'cash' },
   { id: 'neighbors', job: 'practice', p: 2, n: true, k: 'quick', t: 'Get to know nearby neighbors', d: 'Find out who has tools, medical skills, or might need help.', src: 'unrest' },
   { id: 'carriers', job: 'pets', p: 2, n: true, k: 'project', t: 'Get all four animals travel ready', d: 'Leave carriers out at home so the cats treat them as normal.', src: 'pets',
     c: ['Two cat carriers', 'Two sturdy leashes', 'Tags current', 'Chip registration current'] },
@@ -198,8 +201,6 @@ const TASKS = [
   { id: 'wound', e: 'ifak', job: 'medical', p: 2, n: true, k: 'buy', t: 'Get a wound syringe and tweezers', d: 'A 20cc syringe with an 18-gauge tip. More useful than most of the home shelf.', src: 'ifak' },
 
   // After that
-  { id: 'heater', job: 'power', p: 2, k: 'buy', t: 'Propane heater, if you want one', d: 'The maker sells it as indoor-safe, but the manual we found warns against use in enclosed spaces, homes included. Read yours before buying. If you go ahead: 3 feet clear all round, animals supervised, fresh air, off before sleep, and never after a quake until gas leaks are ruled out.', src: 'manual',
-    c: ['Read the manual and decide', 'Battery CO alarm in the same room', '1 lb canisters: for 4 hours a night over two weeks, about 10 on low, 25 on medium, 40 on high', 'Refillable tanks stay outdoors'] },
   { id: 'slope', job: 'house', p: 2, k: 'quick', t: 'Check your landslide risk', d: 'Look up your address on the city map. Heavy rain and quakes both set slides off. Ordinary home insurance usually excludes them.', src: 'slide' },
   { id: 'filter', job: 'supplies', p: 2, k: 'buy', t: 'Get a water filter and tablets', d: 'The filter for volume, chlorine dioxide tablets for viruses.', src: 'wfilter' },
   { id: 'cook', job: 'supplies', p: 2, k: 'buy', t: 'Set up a way to boil water', d: 'A camp stove, fuel and a pot. Use it outside only.', src: 'basics' },
@@ -247,7 +248,6 @@ const TASKS = [
   { id: 'longfood', job: 'supplies', p: 3, k: 'buy', t: 'Extend food to a month or more', d: 'Rice, beans and oats in mylar with oxygen absorbers. Never put absorbers in sugar.', src: 'preserve' },
   { id: 'pipes', job: 'house', p: 3, k: 'quick', t: 'Protect pipes from a freeze', d: 'Foam on exposed runs. Learn how to drain the water heater, with its power or gas off first.', src: 'uri' },
   { id: 'generator', job: 'power', p: 3, k: 'project', t: 'Decide whether you want a generator', d: 'Fuel is the catch: 12 to 24 gallons a day if run nonstop. Propane stores far better than gas. House wiring needs a transfer switch.', src: 'gen' },
-  { id: 'income', job: 'plan', p: 3, k: 'project', t: 'Check savings against a long job loss', d: 'Three months of expenses, then six. Clear high-interest debt first.', src: 'finance' },
   { id: 'edc', job: 'bags', p: 3, k: 'quick', t: 'Carry a few basics every day', d: 'For when the bag is at home and you are not.', src: 'basics',
     c: ['Emergency contact card', 'Small flashlight', 'Battery pack', 'Multitool', 'Some cash'] },
   { id: 'spray', job: 'house', p: 3, k: 'buy', t: 'Decide on self-defense', d: 'Pepper spray is their less-lethal pick. It reaches 5 to 8 feet and lasts 3 to 4 years. Buy a practice can, and check state rules.', src: 'spray' },
@@ -284,7 +284,6 @@ const TASKS = [
   { id: 'cert', job: 'practice', p: 3, k: 'project', t: 'Take a free CERT course', d: 'About 20 hours of first aid, fire and light rescue.', src: 'cert' },
   { id: 'ham', job: 'practice', p: 3, k: 'project', t: 'Get two-way radios', d: 'GMRS is the easy start: a license with no test covers the family, but handhelds reach only about a mile. Ham goes further and needs an exam.', src: 'gmrs' },
   { id: 'review', job: 'practice', p: 3, k: 'quick', t: 'Set a twice-yearly check', d: 'Clock changes are easy to remember. Rotate food and medicine, test batteries, swap clothes in bags.', src: 'basics' },
-  { id: 'savings', job: 'plan', p: 1, k: 'project', t: 'Emergency savings', d: 'Already covered when this board was set up.', src: 'cash', done: true },
 ];
 
 const EVENTS = [
