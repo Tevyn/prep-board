@@ -188,6 +188,8 @@ const guide = () => el('div', { class: 'prose' },
   JOBS.map(j => el('section', { class: 'sec', id: 'guide-' + j.id },
     el('h3', {}, j.name), el('p', { class: 'goal' }, j.goal), bullets(j.know),
     el('p', { class: 'skip' }, el('b', {}, 'Skip: '), j.skip),
+    j.gear && el('details', { class: 'gear' }, el('summary', {}, 'Their gear picks'),
+      el('ul', {}, j.gear.map(([what, name, year, src]) => el('li', {}, el('span', {}, what), el('a', { href: SRC[src][1], target: '_blank', rel: 'noopener' }, name), el('small', {}, year))))),
     el('div', { class: 'links' }, el('a', { href: '#board', onclick: () => { ui.job = j.id; ui.groups = {}; save('ready.job', j.id); } }, 'Open tasks'), j.src.map(link)))));
 
 function now() {
