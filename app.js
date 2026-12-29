@@ -1,0 +1,220 @@
+const $ = (s, el = document) => el.querySelector(s);
+const main = $('#main'), syncEl = $('#sync'), dlg = $('#add');
+const COLS = [['todo', 'To do'], ['doing', 'Doing'], ['done', 'Done']];
+const GROUPS = { 1: 'Do first', 2: 'Next', 3: 'Later' };
+const KIND = { quick: 'Quick', buy: 'Buy', project: 'Project' };
+
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+// Each record: { s: status, c: [checked indexes], n: note, t: time, x: {title, job, p} for added tasks, del }
+let recs = load('ready.recs', {});
+let dirty = new Set(load('ready.dirty', []));
+const ui = { job: load('ready.job', 'all'), col: 'todo', open: new Set(), groups: {}, evt: 'quake' };
+
+/* ---------- sync ---------- */
+let timer, busy = false;
+const status = m => { syncEl.textContent = m; };
+const persist = () => { save('ready.recs', recs); save('ready.dirty', [...dirty]); };
+function merge(remote) {
+  let changed = false;
+  for (const [id, r] of Object.entries(remote || {})) {
+    if (!recs[id] || r.t > recs[id].t) { recs[id] = r; dirty.delete(id); changed = true; }
+  }
+  persist();
+  return changed;
+}
+async function sync() {
+  if (busy) return queue();
+  busy = true;
+  const sent = Object.fromEntries([...dirty].map(id => [id, recs[id]]));
+  const n = Object.keys(sent).length;
+  if (n) status('Saving');
+  let ok = false;
+  try {
+    const res = await fetch('/api/board', n
+      ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ recs: sent }) }
+      : { cache: 'no-store' });
+    if (!res.ok) throw new Error(res.status);
+    const data = await res.json();
+    for (const id in sent) if (recs[id].t === sent[id].t) dirty.delete(id);
+    const typing = document.activeElement?.tagName === 'TEXTAREA';
+    if (merge(data.recs) && !typing && !dlg.open) render();
+    ok = true;
+  } catch {}
+  busy = false;
+  status(!ok ? 'Saved on this device only' : dirty.size ? 'Saving' : 'Synced');
+  if (ok && dirty.size) queue();
+}
+const queue = () => { clearTimeout(timer); timer = setTimeout(sync, 1500); };
+function change(id, patch) {
+  const old = rec(id);
+  recs[id] = { ...old, ...patch, t: Math.max(Date.now(), (old.t || 0) + 1) };
+  dirty.add(id); persist(); status('Saving'); queue();
+}
+
+/* ---------- model ---------- */
+const seed = Object.fromEntries(TASKS.map(t => [t.id, t]));
+const rec = id => recs[id] || { s: seed[id]?.done ? 'done' : 'todo', c: [], n: '', t: 0 };
+const all = () => [
+  ...TASKS,
+  ...Object.entries(recs).filter(([, r]) => r.x && !r.del).map(([id, r]) => ({ id, job: r.x.job, p: r.x.p, t: r.x.title, own: true })),
+];
+const jobName = id => JOBS.find(j => j.id === id)?.name || '';
+
+/* ---------- view helpers: text always goes in as text, never as HTML ---------- */
+function el(tag, props = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+    else if (k === 'class') n.className = v;
+    else n.setAttribute(k, v === true ? '' : v);
+  }
+  n.append(...kids.flat().filter(k => k != null && k !== false));
+  return n;
+}
+const link = key => el('a', { href: SRC[key][1], target: '_blank', rel: 'noopener' }, SRC[key][0]);
+const bullets = a => el('ul', { class: 'bul' }, a.map(x => el('li', {}, x)));
+
+/* ---------- board ---------- */
+function move(id, s) { change(id, { s }); render(); }
+
+function card(t) {
+  const r = rec(t.id), open = ui.open.has(t.id);
+  const checked = (r.c || []).filter(i => i < (t.c?.length || 0)).length;
+  const meta = [ui.job === 'all' && jobName(t.job), KIND[t.k], t.c && `${checked} of ${t.c.length}`].filter(Boolean).join(', ');
+  const next = { todo: ['doing', 'Start'], doing: ['done', 'Done'], done: ['todo', 'Reopen'] }[r.s];
+  const box = el('article', {
+    class: `card ${r.s}${t.p === 1 && r.s !== 'done' ? ' first' : ''}`, draggable: 'true',
+    ondragstart: e => { e.dataTransfer.setData('text/plain', t.id); box.classList.add('drag'); },
+    ondragend: () => box.classList.remove('drag'),
+  },
+    el('div', { class: 'line' },
+      el('button', { class: 'open', 'data-k': 'open-' + t.id, 'aria-expanded': String(open), onclick: () => { open ? ui.open.delete(t.id) : ui.open.add(t.id); render(); } },
+        el('b', {}, t.t), el('small', {}, meta)),
+      el('button', { class: 'go', 'data-k': 'go-' + t.id, 'aria-label': `${next[1]}: ${t.t}`, onclick: () => move(t.id, next[0]) }, next[1])));
+  if (open) {
+    const note = el('textarea', { rows: 2, maxlength: 500, placeholder: 'Notes', 'aria-label': 'Notes for ' + t.t,
+      oninput: e => change(t.id, { n: e.target.value }) });
+    note.value = r.n || '';
+    box.draggable = false;
+    box.append(el('div', { class: 'more' },
+      t.d && el('p', {}, t.d),
+      t.c && el('div', { class: 'checks' }, t.c.map((x, i) => {
+        const cb = el('input', { type: 'checkbox', 'data-k': `c-${t.id}-${i}`, onchange: () => {
+          const set = new Set(rec(t.id).c); cb.checked ? set.add(i) : set.delete(i);
+          change(t.id, { c: [...set].sort((a, b) => a - b) }); render();
+        } });
+        cb.checked = (r.c || []).includes(i);
+        return el('label', {}, cb, x);
+      })),
+      note,
+      el('div', { class: 'foot' },
+        r.s === 'todo' && el('button', { class: 'go', onclick: () => move(t.id, 'done') }, 'Mark done'),
+        r.s === 'doing' && el('button', { class: 'go', onclick: () => move(t.id, 'todo') }, 'Back to To do'),
+        t.own && el('button', { class: 'go', onclick: () => { if (confirm('Delete this task?')) { change(t.id, { del: true }); render(); } } }, 'Delete'),
+        t.src && link(t.src))));
+  }
+  return box;
+}
+
+function board() {
+  const tasks = all(), shown = tasks.filter(t => ui.job === 'all' || t.job === ui.job);
+  const by = s => shown.filter(t => rec(t.id).s === s);
+  const tally = list => `${list.filter(t => rec(t.id).s === 'done').length}/${list.length}`;
+  const job = JOBS.find(j => j.id === ui.job);
+  const jobBtn = (id, name, list) => el('button', { 'data-k': 'job-' + id, 'aria-pressed': String(ui.job === id),
+    onclick: () => { ui.job = id; ui.groups = {}; save('ready.job', id); render(); } }, name, el('small', {}, tally(list)));
+  const firstLeft = shown.filter(t => t.p === 1 && rec(t.id).s !== 'done').length;
+
+  const todo = by('todo'), groups = [1, 2, 3].filter(p => todo.some(t => t.p === p));
+  const colBody = s => {
+    const list = by(s);
+    if (!list.length) return el('p', { class: 'empty' }, { todo: 'Nothing left here.', doing: 'Start a task to see it here. One or two at a time works best.', done: 'Finished tasks land here.' }[s]);
+    if (s !== 'todo') return list.sort((a, b) => rec(b.id).t - rec(a.id).t).map(card);
+    return groups.map((p, i) => {
+      const open = ui.groups[p] ?? (ui.job !== 'all' || i === 0);
+      const items = list.filter(t => t.p === p);
+      return el('section', {},
+        el('button', { class: 'grp g' + p, 'data-k': 'grp-' + p, 'aria-expanded': String(open), onclick: () => { ui.groups[p] = !open; render(); } }, GROUPS[p], el('span', {}, items.length)),
+        open && items.map(card));
+    });
+  };
+
+  return el('div', { class: 'layout' },
+    el('div', { class: 'jobs', role: 'group', 'aria-label': 'Jobs' },
+      jobBtn('all', 'All jobs', tasks), JOBS.map(j => jobBtn(j.id, j.name, tasks.filter(t => t.job === j.id)))),
+    el('div', {},
+      el('div', { class: 'head' },
+        el('div', {}, el('h2', {}, job ? job.name : 'All jobs'),
+          el('p', {}, job ? job.goal + ' ' : `${firstLeft} left to do first. `, job && el('a', { href: '#guide/' + job.id }, 'Read the guide'))),
+        el('button', { class: 'btn', 'data-k': 'add', onclick: openAdd }, 'Add task')),
+      el('div', { class: 'seg', role: 'group', 'aria-label': 'Column' }, COLS.map(([s, n]) =>
+        el('button', { 'data-k': 'seg-' + s, 'aria-pressed': String(ui.col === s), onclick: () => { ui.col = s; render(); } }, `${n} ${by(s).length}`))),
+      el('div', { class: 'cols' }, COLS.map(([s, n]) => {
+        const c = el('section', { class: 'col' + (ui.col === s ? ' on' : ''), 'aria-label': n,
+          ondragover: e => { e.preventDefault(); c.classList.add('over'); },
+          ondragleave: e => { if (!c.contains(e.relatedTarget)) c.classList.remove('over'); },
+          ondrop: e => { e.preventDefault(); const id = e.dataTransfer.getData('text/plain'); if (all().some(t => t.id === id)) move(id, s); else render(); },
+        }, el('h3', {}, n, el('span', {}, by(s).length)), colBody(s));
+        return c;
+      }))));
+}
+
+function openAdd() {
+  const f = $('form', dlg); f.reset();
+  f.job.replaceChildren(...JOBS.map(j => el('option', { value: j.id }, j.name)));
+  if (ui.job !== 'all') f.job.value = ui.job;
+  dlg.returnValue = ''; dlg.showModal();
+}
+$('[data-close]').addEventListener('click', () => dlg.close(''));
+dlg.addEventListener('close', () => {
+  const f = $('form', dlg), title = f.title.value.trim();
+  if (dlg.returnValue !== 'ok' || !title) return;
+  const id = 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  change(id, { s: 'todo', x: { title, job: f.job.value, p: +f.p.value } });
+  ui.col = 'todo'; ui.groups[+f.p.value] = true; render();
+});
+
+/* ---------- guide and events ---------- */
+const guide = () => el('div', { class: 'prose' },
+  el('h2', {}, 'The short version'),
+  el('p', { class: 'lead' }, 'Be able to live at home for two weeks without help, and be able to leave in minutes. Work in this order.'),
+  el('ol', { class: 'order' }, ['Money, health and papers.', 'Two weeks at home: water, food, light, heat.', 'A go-bag for each adult, plus the animals.', 'The car and a get-home bag.', 'Practice with what you have.', 'Bring in family and neighbors.'].map(x => el('li', {}, x))),
+  JOBS.map(j => el('section', { class: 'sec', id: 'guide-' + j.id },
+    el('h3', {}, j.name), el('p', { class: 'goal' }, j.goal), bullets(j.know),
+    el('p', { class: 'skip' }, el('b', {}, 'Skip: '), j.skip),
+    el('div', { class: 'links' }, el('a', { href: '#board', onclick: () => { ui.job = j.id; ui.groups = {}; save('ready.job', j.id); } }, 'Open tasks'), j.src.map(link)))));
+
+function now() {
+  const e = EVENTS.find(x => x.id === ui.evt);
+  return el('div', { class: 'prose evt' },
+    el('h2', {}, 'What is happening?'),
+    el('div', { class: 'tabs' }, EVENTS.map(x => el('button', { 'data-k': 'evt-' + x.id, 'aria-pressed': String(x.id === ui.evt), onclick: () => { ui.evt = x.id; render(); } }, x.name))),
+    e.steps.map(([h, s]) => [el('h4', {}, h), bullets(s)]).flat(),
+    el('p', { class: 'skip' }, 'Life at risk? Call 911, or text 911 if you cannot get through.'),
+    el('div', { class: 'links' }, link(e.src)));
+}
+
+/* ---------- routing ---------- */
+function render() {
+  const [view, sub] = (location.hash.slice(1) || 'board').split('/');
+  const key = document.activeElement?.dataset?.k, jobsX = $('.jobs')?.scrollLeft || 0;
+  main.replaceChildren(({ guide, now }[view] || board)());
+  document.querySelectorAll('.top nav a').forEach(a =>
+    a.hash === '#' + (['guide', 'now'].includes(view) ? view : 'board') ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  if ($('.jobs')) $('.jobs').scrollLeft = jobsX;
+  if (key) main.querySelector(`[data-k="${key}"]`)?.focus({ preventScroll: true });
+  return sub;
+}
+addEventListener('hashchange', () => {
+  const sub = render();
+  scrollTo(0, 0);
+  if (sub) document.getElementById('guide-' + sub)?.scrollIntoView();
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); else if (dirty.size) { clearTimeout(timer); sync(); } });
+addEventListener('online', sync);
+render();
+sync();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
