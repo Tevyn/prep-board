@@ -134,7 +134,7 @@ function board() {
   const todo = by('todo'), groups = [1, 2, 3].filter(p => todo.some(t => t.p === p));
   const colBody = s => {
     const list = by(s);
-    if (!list.length) return el('p', { class: 'empty' }, { todo: 'Nothing left here.', doing: 'Start a task to see it here. One or two at a time works best.', done: 'Finished tasks land here.' }[s]);
+    if (!list.length) return el('p', { class: 'empty' }, { todo: 'Nothing left here.', doing: 'Nothing in progress.', done: 'Finished tasks land here.' }[s]);
     if (s !== 'todo') return list.sort((a, b) => rec(b.id).t - rec(a.id).t).map(card);
     return groups.map((p, i) => {
       const open = ui.groups[p] ?? (ui.job !== 'all' || i === 0);
@@ -196,7 +196,6 @@ function now() {
     el('h2', {}, 'What is happening?'),
     el('div', { class: 'tabs' }, EVENTS.map(x => el('button', { 'data-k': 'evt-' + x.id, 'aria-pressed': String(x.id === ui.evt), onclick: () => { ui.evt = x.id; render(); } }, x.name))),
     e.steps.map(([h, s]) => [el('h4', {}, h), bullets(s)]).flat(),
-    el('p', { class: 'skip' }, 'Life at risk? Call 911, or text 911 if you cannot get through.'),
     el('div', { class: 'links' }, link(e.src)));
 }
 
