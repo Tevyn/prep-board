@@ -83,7 +83,7 @@ function move(id, s) { change(id, { s }); render(); }
 function card(t) {
   const r = rec(t.id), open = ui.open.has(t.id);
   const checked = (r.c || []).filter(i => i < (t.c?.length || 0)).length;
-  const meta = [ui.job === 'all' && jobName(t.job), KIND[t.k], t.c && `${checked} of ${t.c.length}`].filter(Boolean).join(', ');
+  const meta = [r.s !== 'todo' && t.e && EPICS[t.e].t, ui.job === 'all' && !(t.e && r.s === 'todo') && jobName(t.job), KIND[t.k], t.c && `${checked} of ${t.c.length}`].filter(Boolean).join(', ');
   const next = { todo: ['doing', 'Start'], doing: ['done', 'Done'], done: ['todo', 'Reopen'] }[r.s];
   const box = el('article', {
     class: `card ${r.s}${t.p === 1 && r.s !== 'done' ? ' first' : ''}`, draggable: 'true',
@@ -122,6 +122,26 @@ function card(t) {
   return box;
 }
 
+// To do shows each epic as one row that opens to its stories.
+function epic(id, stories) {
+  const e = EPICS[id], open = ui.open.has('epic-' + id);
+  const team = TASKS.filter(t => t.e === id), done = team.filter(t => rec(t.id).s === 'done').length;
+  const meta = [ui.job === 'all' && jobName(team[0].job), `${done} of ${team.length} done`].filter(Boolean).join(', ');
+  return el('section', { class: 'epic' + (team[0].p === 1 ? ' first' : '') },
+    el('button', { class: 'open', 'data-k': 'epic-' + id, 'aria-expanded': String(open), onclick: () => { open ? ui.open.delete('epic-' + id) : ui.open.add('epic-' + id); render(); } },
+      el('b', {}, e.t), el('small', {}, meta)),
+    open && el('div', { class: 'stories' }, e.d && el('p', {}, e.d), stories.map(card)));
+}
+function withEpics(items) {
+  const seen = new Set();
+  return items.map(t => {
+    if (!t.e) return card(t);
+    if (seen.has(t.e)) return null;
+    seen.add(t.e);
+    return epic(t.e, items.filter(x => x.e === t.e));
+  });
+}
+
 function board() {
   const tasks = all(), shown = tasks.filter(t => ui.job === 'all' || t.job === ui.job);
   const by = s => shown.filter(t => rec(t.id).s === s);
@@ -141,7 +161,7 @@ function board() {
       const items = list.filter(t => t.p === p);
       return el('section', {},
         el('button', { class: 'grp g' + p, 'data-k': 'grp-' + p, 'aria-expanded': String(open), onclick: () => { ui.groups[p] = !open; render(); } }, GROUPS[p], el('span', {}, items.length)),
-        open && items.map(card));
+        open && withEpics(items));
     });
   };
 
