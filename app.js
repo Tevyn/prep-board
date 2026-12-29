@@ -109,6 +109,8 @@ function card(t) {
         cb.checked = (r.c || []).includes(i);
         return el('label', {}, cb, x);
       })),
+      PICKS[t.id] && el('div', { class: 'gear' }, el('b', {}, 'What The Prepared recommends'), el('small', {}, ` (${PICKS[t.id].y})`),
+        el('ul', {}, PICKS[t.id].p.map(([what, name, url]) => el('li', {}, el('span', {}, what), url ? el('a', { href: url, target: '_blank', rel: 'noopener' }, name) : el('em', {}, name))))),
       note,
       el('div', { class: 'foot' },
         r.s === 'todo' && el('button', { class: 'go', onclick: () => move(t.id, 'done') }, 'Mark done'),

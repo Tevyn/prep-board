@@ -1,6 +1,6 @@
 // Keeps the app usable with no internet: try the network, fall back to the saved copy.
-const CACHE = 'ready-1';
-const FILES = ['/', '/style.css', '/data.js', '/app.js', '/icon.svg', '/manifest.webmanifest'];
+const CACHE = 'ready-2';
+const FILES = ['/', '/style.css', '/data.js', '/picks.js', '/app.js', '/icon.svg', '/manifest.webmanifest'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
