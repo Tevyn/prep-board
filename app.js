@@ -1,7 +1,8 @@
 const $ = (s, el = document) => el.querySelector(s);
 const main = $('#main'), syncEl = $('#sync'), dlg = $('#add');
 const COLS = [['todo', 'To do'], ['doing', 'Doing'], ['done', 'Done']];
-const GROUPS = { 1: 'Do first', 2: 'Next', 3: 'Later' };
+const GROUPS = [['1', 'Do first'], ['n', 'Next ten'], ['2', 'After that'], ['3', 'Later']];
+const groupOf = t => t.p === 2 && (t.n || t.own) ? 'n' : String(t.p);
 const KIND = { quick: 'Quick', buy: 'Buy', project: 'Project' };
 
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
@@ -60,6 +61,10 @@ const all = () => [
   ...TASKS,
   ...Object.entries(recs).filter(([, r]) => r.x && !r.del).map(([id, r]) => ({ id, job: r.x.job, p: r.x.p, t: r.x.title, own: true })),
 ];
+// Rows as people see them: an epic counts once, and is done when all its stories are.
+const rows = list => { const e = {}; list.forEach(t => (e[t.e || t.id] ||= []).push(t)); return Object.values(e); };
+const money = n => '$' + n.toLocaleString();
+const cost = c => c[1] ? `${money(c[0])} to ${money(c[1])}` : 'Free';
 const jobName = id => JOBS.find(j => j.id === id)?.name || '';
 
 /* ---------- view helpers: text always goes in as text, never as HTML ---------- */
@@ -83,7 +88,7 @@ function move(id, s) { change(id, { s }); render(); }
 function card(t) {
   const r = rec(t.id), open = ui.open.has(t.id);
   const checked = (r.c || []).filter(i => i < (t.c?.length || 0)).length;
-  const meta = [r.s !== 'todo' && t.e && EPICS[t.e].t, ui.job === 'all' && !(t.e && r.s === 'todo') && jobName(t.job), KIND[t.k], t.c && `${checked} of ${t.c.length}`].filter(Boolean).join(', ');
+  const meta = [r.s !== 'todo' && t.e && EPICS[t.e].t, ui.job === 'all' && !(t.e && r.s === 'todo') && jobName(t.job), t.m ? t.m : KIND[t.k], t.$ && cost(t.$), t.c && `${checked} of ${t.c.length}`].filter(Boolean).join(', ');
   const next = { todo: ['doing', 'Start'], doing: ['done', 'Done'], done: ['todo', 'Reopen'] }[r.s];
   const box = el('article', {
     class: `card ${r.s}${t.p === 1 && r.s !== 'done' ? ' first' : ''}`, draggable: 'true',
@@ -115,6 +120,7 @@ function card(t) {
       el('div', { class: 'foot' },
         r.s === 'todo' && el('button', { class: 'go', onclick: () => move(t.id, 'done') }, 'Mark done'),
         r.s === 'doing' && el('button', { class: 'go', onclick: () => move(t.id, 'todo') }, 'Back to To do'),
+        t.id === 'contact' && el('a', { href: '#card', class: 'go' }, 'Open the card'),
         t.own && el('button', { class: 'go', onclick: e => {
           if (e.target.textContent !== 'Tap again to delete') { e.target.textContent = 'Tap again to delete'; return; }
           change(t.id, { del: true }); render();
@@ -147,22 +153,24 @@ function withEpics(items) {
 function board() {
   const tasks = all(), shown = tasks.filter(t => ui.job === 'all' || t.job === ui.job);
   const by = s => shown.filter(t => rec(t.id).s === s);
-  const tally = list => `${list.filter(t => rec(t.id).s === 'done').length}/${list.length}`;
+  const tally = list => { const r = rows(list); return `${r.filter(g => g.every(t => rec(t.id).s === 'done')).length}/${r.length}`; };
+  const count = s => s === 'todo' ? rows(by(s)).length : by(s).length;
   const job = JOBS.find(j => j.id === ui.job);
   const jobBtn = (id, name, list) => el('button', { 'data-k': 'job-' + id, 'aria-pressed': String(ui.job === id),
     onclick: () => { ui.job = id; ui.groups = {}; save('ready.job', id); render(); } }, name, el('small', {}, tally(list)));
-  const firstLeft = shown.filter(t => t.p === 1 && rec(t.id).s !== 'done').length;
+  const first = shown.filter(t => t.p === 1 && rec(t.id).s !== 'done');
+  const sum = i => Math.round(first.reduce((n, t) => n + (t.$?.[i] || 0), 0) / 10) * 10;
 
-  const todo = by('todo'), groups = [1, 2, 3].filter(p => todo.some(t => t.p === p));
+  const todo = by('todo'), groups = GROUPS.filter(([g]) => todo.some(t => groupOf(t) === g));
   const colBody = s => {
     const list = by(s);
     if (!list.length) return el('p', { class: 'empty' }, { todo: 'Nothing left here.', doing: 'Nothing in progress.', done: 'Finished tasks land here.' }[s]);
     if (s !== 'todo') return list.sort((a, b) => rec(b.id).t - rec(a.id).t).map(card);
-    return groups.map((p, i) => {
+    return groups.map(([p, name], i) => {
       const open = ui.groups[p] ?? (ui.job !== 'all' || i === 0);
-      const items = list.filter(t => t.p === p);
+      const items = list.filter(t => groupOf(t) === p);
       return el('section', {},
-        el('button', { class: 'grp g' + p, 'data-k': 'grp-' + p, 'aria-expanded': String(open), onclick: () => { ui.groups[p] = !open; render(); } }, GROUPS[p], el('span', {}, items.length)),
+        el('button', { class: 'grp g' + p, 'data-k': 'grp-' + p, 'aria-expanded': String(open), onclick: () => { ui.groups[p] = !open; render(); } }, name, el('span', {}, rows(items).length)),
         open && withEpics(items));
     });
   };
@@ -173,16 +181,16 @@ function board() {
     el('div', {},
       el('div', { class: 'head' },
         el('div', {}, el('h2', {}, job ? job.name : 'All jobs'),
-          el('p', {}, job ? job.goal + ' ' : `${firstLeft} left to do first. `, job && el('a', { href: '#guide-' + job.id }, 'Read the guide'))),
+          el('p', {}, job ? job.goal + ' ' : first.length ? `${first.length} left to do first, very roughly ${money(sum(0))} to ${money(sum(1))} in all.` : 'Do first is done.', job && el('a', { href: '#guide-' + job.id }, 'Read the guide'))),
         el('button', { class: 'btn', 'data-k': 'add', onclick: openAdd }, 'Add task')),
       el('div', { class: 'seg', role: 'group', 'aria-label': 'Column' }, COLS.map(([s, n]) =>
-        el('button', { 'data-k': 'seg-' + s, 'aria-pressed': String(ui.col === s), onclick: () => { ui.col = s; render(); } }, `${n} ${by(s).length}`))),
+        el('button', { 'data-k': 'seg-' + s, 'aria-pressed': String(ui.col === s), onclick: () => { ui.col = s; render(); } }, `${n} ${count(s)}`))),
       el('div', { class: 'cols' }, COLS.map(([s, n]) => {
         const c = el('section', { class: 'col' + (ui.col === s ? ' on' : ''), 'aria-label': n,
           ondragover: e => { e.preventDefault(); c.classList.add('over'); },
           ondragleave: e => { if (!c.contains(e.relatedTarget)) c.classList.remove('over'); },
           ondrop: e => { e.preventDefault(); const id = e.dataTransfer.getData('text/plain'); if (all().some(t => t.id === id)) move(id, s); else render(); },
-        }, el('h3', {}, n, el('span', {}, by(s).length)), colBody(s));
+        }, el('h3', {}, n, el('span', {}, count(s))), colBody(s));
         return c;
       }))));
 }
@@ -199,14 +207,13 @@ dlg.addEventListener('close', () => {
   if (dlg.returnValue !== 'ok' || !title) return;
   const id = 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   change(id, { s: 'todo', x: { title, job: f.job.value, p: +f.p.value } });
-  ui.col = 'todo'; ui.groups[+f.p.value] = true; render();
+  ui.col = 'todo'; ui.groups[f.p.value === '2' ? 'n' : f.p.value] = true; render();
 });
 
 /* ---------- guide and events ---------- */
 const guide = () => el('div', { class: 'prose' },
-  el('h2', {}, 'The short version'),
-  el('p', { class: 'lead' }, 'Be able to live at home for two weeks without help, and be able to leave in minutes. Work in this order.'),
-  el('ol', { class: 'order' }, ['Money, health and papers.', 'Two weeks at home: water, food, light, heat.', 'A go-bag for each adult, plus the animals.', 'The car and a get-home bag.', 'Practice with what you have.', 'Bring in family and neighbors.'].map(x => el('li', {}, x))),
+  el('h2', {}, 'How to think about it'),
+  el('ol', { class: 'order' }, WHY.map(x => el('li', {}, x))),
   JOBS.map(j => el('section', { class: 'sec', id: 'guide-' + j.id },
     el('h3', {}, j.name), el('p', { class: 'goal' }, j.goal), bullets(j.know),
     el('p', { class: 'skip' }, el('b', {}, 'Skip: '), j.skip),
@@ -220,16 +227,43 @@ function now() {
     el('h2', {}, 'What is happening?'),
     el('div', { class: 'tabs' }, EVENTS.map(x => el('button', { 'data-k': 'evt-' + x.id, 'aria-pressed': String(x.id === ui.evt), onclick: () => { ui.evt = x.id; render(); } }, x.name))),
     e.steps.map(([h, s]) => [el('h4', {}, h), bullets(s)]).flat(),
-    el('div', { class: 'links' }, link(e.src)));
+    el('div', { class: 'links' }, [e.src].flat().map(link)));
+}
+
+/* ---------- printable card: stays on this device, never sent to the shared board ---------- */
+const CARD = [
+  ['People', [['c1', 'Me'], ['c2', 'Partner'], ['c3', 'Out-of-town contact, text first'], ['c4', 'Nearby friend or neighbor']]],
+  ['Places', [['p1', 'Meeting spot near home'], ['p2', 'Backup meeting spot'], ['p3', 'Nearest emergency hub'], ['p4', 'Will take us and the animals']]],
+  ['Animals and health', [['a1', 'Vet'], ['a2', 'Emergency vet'], ['a3', 'Doctor and pharmacy'], ['a4', 'Medications and allergies']]],
+  ['House', [['h1', 'Gas valve is'], ['h2', 'Water valve is'], ['h3', 'Insurer and policy number']]],
+];
+function cardPage() {
+  const vals = load('ready.card', {});
+  return el('div', { class: 'prose cardpage' },
+    el('h2', {}, 'Emergency card'),
+    el('p', { class: 'lead noprint' }, 'Fill this in, print two copies, and put one in each bag. What you type stays in this browser and is not shared with the board, so type it on the device you will print from.'),
+    CARD.map(([h, f]) => el('section', {}, el('h3', {}, h), f.map(([k, label]) => {
+      const i = el('input', { id: 'card-' + k, maxlength: 160, autocomplete: 'off', oninput: e => { vals[k] = e.target.value; save('ready.card', vals); } });
+      i.value = vals[k] || '';
+      return el('label', {}, el('span', {}, label), i);
+    }))),
+    el('section', {}, el('h3', {}, 'Numbers and rules'), bullets([
+      'City Light outages: 206-684-3000',
+      'Gas leak, PSE: 1-888-225-5773. Leave first, no switches, call from a distance.',
+      'Gas: shut off only if you smell or hear a leak. Water: close the house valve after a big quake.',
+      'Unsafe water: boil 1 minute, or 8 drops of plain 6% bleach per gallon (6 drops of 8.25%), wait 30 minutes. Double if cloudy or very cold.',
+      'Headache or sick near a heater: get outside. It may be carbon monoxide.',
+    ])),
+    el('div', { class: 'links noprint' }, el('button', { class: 'btn', onclick: () => print() }, 'Print'), link('hubs'), link('light'), link('pse')));
 }
 
 /* ---------- routing ---------- */
 function render() {
   const [view, sub] = (location.hash.slice(1) || 'board').split('-');
   const key = document.activeElement?.dataset?.k, jobsX = $('.jobs')?.scrollLeft || 0;
-  main.replaceChildren(({ guide, now }[view] || board)());
+  main.replaceChildren(({ guide, now, card: cardPage }[view] || board)());
   document.querySelectorAll('.top nav a').forEach(a =>
-    a.hash === '#' + (['guide', 'now'].includes(view) ? view : 'board') ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+    a.hash === '#' + (['guide', 'now', 'card'].includes(view) ? view : 'board') ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   if ($('.jobs')) $('.jobs').scrollLeft = jobsX;
   if (key) main.querySelector(`[data-k="${key}"]`)?.focus({ preventScroll: true });
   return sub;

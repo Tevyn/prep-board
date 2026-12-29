@@ -50,6 +50,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 20px 20px 60px; }
 .col > h3 span, .grp span { font-variant-numeric: tabular-nums; color: var(--soft); }
 .empty { color: var(--soft); margin: 0; }
 .grp { width: 100%; border: 0; background: none; display: flex; gap: 8px; padding: 8px 0; font: 700 17px var(--head); min-height: 42px; align-items: center; text-align: left; }
+.foot a.go { margin-left: 0; font-size: 15px; text-decoration: none; color: inherit; display: inline-flex; align-items: center; }
 .grp.g1 { color: var(--first); }
 .grp::after { content: 'Show'; margin-left: auto; font: 500 14px Barlow, sans-serif; color: var(--soft); }
 .grp[aria-expanded=true]::after { content: 'Hide'; }
@@ -128,4 +129,22 @@ dialog input, dialog select { width: 100%; margin-top: 4px; padding: 10px; borde
   .col { display: none; }
   .col.on { display: block; }
   .col > h3 { display: none; }
+}
+
+.cardpage section { margin-bottom: 22px; }
+.cardpage h3 { font-size: 20px; margin-bottom: 4px; }
+.cardpage label { display: grid; grid-template-columns: 200px 1fr; gap: 12px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.cardpage input { width: 100%; border: 1px solid var(--line); border-radius: 6px; background: var(--card); padding: 9px 10px; font-size: 16px; }
+@media (max-width: 820px) { .cardpage label { grid-template-columns: 1fr; gap: 3px; } .top nav a { padding: 9px 4px; } }
+@media print {
+  :root { color-scheme: light; --bg: #fff; --card: #fff; }
+  .top, .noprint { display: none !important; }
+  main { padding: 0; }
+  body { font-size: 11pt; }
+  .cardpage h2 { font-size: 18pt; }
+  .cardpage h3 { font-size: 12pt; }
+  .cardpage section { margin-bottom: 9pt; break-inside: avoid; }
+  .cardpage label { grid-template-columns: 2.2in 1fr; padding: 1pt 0; }
+  .cardpage input { border: 0; padding: 3pt 0; font-size: 11pt; }
+  .bul li { margin: 2pt 0; }
 }
