@@ -113,7 +113,10 @@ function card(t) {
       el('div', { class: 'foot' },
         r.s === 'todo' && el('button', { class: 'go', onclick: () => move(t.id, 'done') }, 'Mark done'),
         r.s === 'doing' && el('button', { class: 'go', onclick: () => move(t.id, 'todo') }, 'Back to To do'),
-        t.own && el('button', { class: 'go', onclick: () => { if (confirm('Delete this task?')) { change(t.id, { del: true }); render(); } } }, 'Delete'),
+        t.own && el('button', { class: 'go', onclick: e => {
+          if (e.target.textContent !== 'Tap again to delete') { e.target.textContent = 'Tap again to delete'; return; }
+          change(t.id, { del: true }); render();
+        } }, 'Delete'),
         t.src && link(t.src))));
   }
   return box;
@@ -148,7 +151,7 @@ function board() {
     el('div', {},
       el('div', { class: 'head' },
         el('div', {}, el('h2', {}, job ? job.name : 'All jobs'),
-          el('p', {}, job ? job.goal + ' ' : `${firstLeft} left to do first. `, job && el('a', { href: '#guide/' + job.id }, 'Read the guide'))),
+          el('p', {}, job ? job.goal + ' ' : `${firstLeft} left to do first. `, job && el('a', { href: '#guide-' + job.id }, 'Read the guide'))),
         el('button', { class: 'btn', 'data-k': 'add', onclick: openAdd }, 'Add task')),
       el('div', { class: 'seg', role: 'group', 'aria-label': 'Column' }, COLS.map(([s, n]) =>
         el('button', { 'data-k': 'seg-' + s, 'aria-pressed': String(ui.col === s), onclick: () => { ui.col = s; render(); } }, `${n} ${by(s).length}`))),
@@ -199,7 +202,7 @@ function now() {
 
 /* ---------- routing ---------- */
 function render() {
-  const [view, sub] = (location.hash.slice(1) || 'board').split('/');
+  const [view, sub] = (location.hash.slice(1) || 'board').split('-');
   const key = document.activeElement?.dataset?.k, jobsX = $('.jobs')?.scrollLeft || 0;
   main.replaceChildren(({ guide, now }[view] || board)());
   document.querySelectorAll('.top nav a').forEach(a =>
