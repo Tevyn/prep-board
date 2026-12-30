@@ -1,11 +1,18 @@
-import { get, put } from '@vercel/blob';
+import { get, head, put, BlobNotFoundError } from '@vercel/blob';
 const FILE = 'board.json';
 const JOBS = ['supplies', 'power', 'house', 'medical', 'pets', 'bags', 'car', 'plan', 'practice'];
 
+// Take the ETag from head(), not from get(). get() returns the CDN's ETag header,
+// which turns into a weak W/ tag once the response is compressed, and put() then
+// rejects it on every try. Reading the ETag first means a save that lands in
+// between makes put() fail and retry, never overwrite newer data.
 async function read() {
+  let etag;
+  try { etag = (await head(FILE)).etag; }
+  catch (e) { if (e instanceof BlobNotFoundError) return { recs: {}, etag: null }; throw e; }
   const r = await get(FILE, { access: 'private', useCache: false });
   if (!r || !r.stream) return { recs: {}, etag: null };
-  return { recs: JSON.parse(await new Response(r.stream).text()).recs || {}, etag: r.blob.etag };
+  return { recs: JSON.parse(await new Response(r.stream).text()).recs || {}, etag };
 }
 
 // Anyone with the link can write, so accept only the exact shape the app uses.
@@ -42,7 +49,7 @@ export default async function handler(req, res) {
         return res.status(200).json({ recs });
       } catch (e) {
         if (tries === 4) throw e; // another device saved first: reread and merge again
-        await new Promise(ok => setTimeout(ok, 100 * (tries + 1)));
+        await new Promise(ok => setTimeout(ok, 250 * 2 ** tries));
       }
     }
   } catch (e) {
