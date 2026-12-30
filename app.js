@@ -46,6 +46,8 @@ async function sync() {
   busy = false;
   status(!ok ? 'Saved on this device only' : dirty.size ? 'Saving' : 'Synced');
   if (ok && dirty.size) queue();
+  // A failed save would otherwise wait for the next edit; try again on its own.
+  if (!ok && dirty.size) { clearTimeout(timer); timer = setTimeout(sync, 15000); }
 }
 const queue = () => { clearTimeout(timer); timer = setTimeout(sync, 1500); };
 function change(id, patch) {
