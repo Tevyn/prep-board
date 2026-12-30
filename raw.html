@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Board data</title>
+<style>
+  body { font: 15px/1.4 system-ui, sans-serif; margin: 0; padding: 16px; background: #f6f5f1; color: #1d2a26; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  p { margin: 0 0 12px; color: #4a5752; }
+  textarea { box-sizing: border-box; width: 100%; height: calc(100vh - 170px); min-height: 300px; font: 13px/1.45 ui-monospace, Menlo, monospace;
+    padding: 10px; border: 1px solid #c9cfcb; border-radius: 6px; background: #fff; tab-size: 2; }
+  .row { display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+  button { font: inherit; padding: 7px 14px; border-radius: 6px; border: 1px solid #1d463c; background: #fff; color: #1d463c; cursor: pointer; }
+  button.main { background: #1d463c; color: #fff; }
+  #msg { margin-left: 4px; }
+  #msg.bad { color: #a12b1f; }
+</style>
+</head>
+<body>
+<h1>Board data</h1>
+<p>The shared board's raw JSON. Saving replaces it. Changed records get a new time so every device picks them up, and a removed record comes back reset.</p>
+<textarea id="text" spellcheck="false" autocomplete="off" aria-label="Board JSON"></textarea>
+<div class="row">
+  <button class="main" id="save">Save</button>
+  <button id="reload">Reload</button>
+  <button id="format">Format</button>
+  <span id="msg" role="status"></span>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const text = $('text'), msg = $('msg');
+const say = (m, bad) => { msg.textContent = m; msg.className = bad ? 'bad' : ''; };
+let etag = null;
+
+// Take the key from ?key= once, keep it for this tab only, and drop it from the address bar.
+const url = new URL(location.href);
+let key = url.searchParams.get('key') || sessionStorage.getItem('boardKey') || '';
+if (url.searchParams.has('key')) { url.searchParams.delete('key'); history.replaceState(null, '', url.pathname + url.search + url.hash); }
+if (!key) key = prompt('Admin key') || '';
+if (key) sessionStorage.setItem('boardKey', key);
+
+async function call(method, body) {
+  const headers = { 'x-admin-key': key };
+  if (body !== undefined) { headers['content-type'] = 'application/json'; if (etag) headers['x-board-etag'] = etag; }
+  const res = await fetch('/api/raw', { method, headers, body, cache: 'no-store' });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) { sessionStorage.removeItem('boardKey'); }
+  if (!res.ok) throw new Error(data.error || 'Error ' + res.status);
+  etag = res.headers.get('x-board-etag') || etag;
+  return data;
+}
+
+async function load() {
+  say('Loading');
+  try { text.value = JSON.stringify(await call('GET'), null, 2); say('Loaded'); }
+  catch (e) { say(e.message, true); }
+}
+
+$('reload').onclick = load;
+$('format').onclick = () => {
+  try { text.value = JSON.stringify(JSON.parse(text.value), null, 2); say('Formatted'); }
+  catch (e) { say('Not valid JSON: ' + e.message, true); }
+};
+$('save').onclick = async () => {
+  let parsed;
+  try { parsed = JSON.parse(text.value); } catch (e) { return say('Not valid JSON: ' + e.message, true); }
+  say('Saving');
+  try {
+    const r = await call('PUT', JSON.stringify(parsed));
+    text.value = JSON.stringify({ recs: r.recs }, null, 2);
+    const parts = [r.changed.length + ' changed'];
+    if (r.reset.length) parts.push(r.reset.length + ' reset (' + r.reset.join(', ') + ')');
+    say('Saved: ' + parts.join(', '));
+  } catch (e) { say(e.message, true); }
+};
+load();
+</script>
+</body>
+</html>
